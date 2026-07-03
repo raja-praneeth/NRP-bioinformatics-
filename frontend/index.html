@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NRP Bioinformatics Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">⬡</div>
+      <div class="brand-text"><span class="brand-name">NRP Platform</span><span class="brand-sub">ML Sequence Analysis</span></div>
+    </div>
+    <nav class="sidebar-nav">
+      <a class="nav-item active" onclick="showSection('dataset', this)">Dataset Dashboard</a>
+      <a class="nav-item" onclick="showSection('train', this)">Train Model</a>
+      <a class="nav-item" onclick="showSection('predict', this)">Predict Sequence</a>
+      <a class="nav-item" onclick="showSection('umap', this)">UMAP Visualization</a>
+      <a class="nav-item" onclick="showSection('xai', this)">Explainability (SHAP)</a>
+      <a class="nav-item" onclick="showSection('benchmark', this)">Benchmark vs Tools</a>
+      <a class="nav-item" onclick="showSection('discovery', this)">Novel NRP Discovery</a>
+      <a class="nav-item" onclick="showSection('export', this)">Export Center</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="status-dot" id="status-dot"></div><span id="status-label">Connecting...</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="stats-bar">
+      <div class="stat-card"><div class="stat-value" id="stat-seqs">—</div><div class="stat-label">Total Sequences Parsed</div></div>
+      <div class="stat-card"><div class="stat-value" id="stat-orgs">—</div><div class="stat-label">Total Unique Organisms</div></div>
+      <div class="stat-card"><div class="stat-value" id="stat-len">—</div><div class="stat-label">Average Sequence Length</div></div>
+      <div class="stat-card"><div class="stat-value" id="stat-novel">—</div><div class="stat-label">Novel Candidates Found</div></div>
+    </div>
+
+    <section id="section-dataset" class="section active">
+      <div class="section-header"><h1 class="section-title">Dataset Ingestion & Feature Analysis</h1></div>
+      <div class="card">
+        <button id="btn-parse" class="btn btn-primary" onclick="startParsing()">Parse bio_dataset.fasta</button>
+        <div class="progress-wrap" id="parse-progress-wrap" style="display:none; margin-top:15px;">
+          <div class="progress-text">Extracting features... <span id="parse-progress-pct">0%</span></div>
+          <div class="progress-bar"><div class="progress-fill" id="parse-progress-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+      
+      <div id="dataset-analytics" style="display:none;">
+        <div class="card">
+          <h2 style="margin-bottom:10px;">Sequence Statistics Panel</h2>
+          <div class="info-grid">
+            <div class="info-item"><span class="info-label">Shortest Sequence</span><span class="info-val" id="stat-short">—</span></div>
+            <div class="info-item"><span class="info-label">Longest Sequence</span><span class="info-val" id="stat-long">—</span></div>
+            <div class="info-item"><span class="info-label">Mean Length</span><span class="info-val" id="stat-mean">—</span></div>
+            <div class="info-item"><span class="info-label">Sequences >= 500 aa</span><span class="info-val" id="stat-gte500">—</span></div>
+            <div class="info-item"><span class="info-label">Sequences < 500 aa</span><span class="info-val" id="stat-lt500">—</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Dataset Amino Acid Composition Frequencies</h2>
+          <div id="chart-aa-composition" style="width:100%; height:350px;"></div>
+        </div>
+        <div class="card">
+          <h2>Screen 1 — Source Sequence Table Preview</h2>
+          <table class="data-table">
+            <thead><tr><th>Sequence ID</th><th>Organism</th><th>Length (aa)</th><th>Domain Type</th><th>Preview</th></tr></thead>
+            <tbody id="dataset-tbody"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2>Screen 2 — Computed Feature Extraction Matrix Output</h2>
+          <table class="data-table">
+            <thead><tr><th>Seq ID</th><th>Length</th><th>GC-equiv</th><th>MW (Da)</th><th>pI</th><th>Hydrophob.</th><th>Instability</th><th>k2-top</th><th>Stachelhaus Code</th></tr></thead>
+            <tbody id="features-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="section-train" class="section">
+      <div class="section-header"><h1 class="section-title">ML Training Pipeline Terminal</h1></div>
+      <div class="card">
+        <button id="btn-train" class="btn btn-primary" onclick="startTraining()">Train Model</button>
+        <div id="train-terminal" class="terminal" style="display:none; margin-top:15px;"></div>
+      </div>
+      <div class="card" id="train-results-card" style="display:none">
+        <h2>Substrate Specificity Evaluation & Classification Matrix Maps</h2>
+        <div id="train-metrics-output" class="mono" style="white-space: pre-wrap; font-size:13px; margin-bottom:20px;"></div>
+        <div id="chart-confusion-matrix" style="width:100%; height:400px;"></div>
+      </div>
+    </section>
+
+    <section id="section-predict" class="section">
+      <div class="section-header"><h1 class="section-title">Sequence Functional Target Prediction</h1></div>
+      <div class="card">
+        <input class="seq-id-input" id="predict-seq-id" type="text" value="NRPS_USER_INPUT">
+        <textarea id="predict-seq" class="seq-textarea mono" rows="6" placeholder="Paste raw fasta sequence here..."></textarea>
+        <div style="margin-top:15px"><button class="btn btn-primary" onclick="runPrediction()">Predict</button></div>
+      </div>
+      <div id="prediction-result" class="card result-card" style="display:none; margin-top:20px;">
+        <h2>PREDICTION RESULT PANEL</h2>
+        <div class="info-grid">
+          <div class="info-item"><span class="info-label">Sequence ID</span><span class="info-val" id="res-id"></span></div>
+          <div class="info-item"><span class="info-label">Sequence Length</span><span class="info-val" id="res-length"></span></div>
+          <div class="info-item"><span class="info-label">Predicted Substrate</span><span class="info-val highlight" id="res-substrate"></span></div>
+          <div class="info-item"><span class="info-label">Predicted Activity</span><span class="info-val highlight" id="res-activity"></span></div>
+          <div class="info-item"><span class="info-label">Predicted Family</span><span class="info-val" id="res-family"></span></div>
+          <div class="info-item"><span class="info-label">Confidence Score</span><span class="info-val confidence-val" id="res-confidence"></span></div>
+          <div class="info-item"><span class="info-label">Novelty Score</span><span class="info-val novelty-val" id="res-novelty"></span></div>
+        </div>
+        <div id="novel-tag" class="tag" style="margin-top: 15px; display: block; border-radius:6px; font-weight:600;"></div>
+        <div class="card" style="margin-top:15px; background:var(--bg-base)">
+          <h3>Extracted Active Site Residues Matrix</h3>
+          <div style="font-family: var(--font-mono); font-size:14px; margin-top:10px; color:var(--accent);" id="res-stach-code"></div>
+          <div style="font-size:12px; margin-top:5px; color:var(--text-secondary);" id="res-match-info"></div>
+        </div>
+        <div class="card" style="margin-top:15px; background:var(--bg-base)">
+          <h3>Horizontal Class Softmax Probabilities</h3>
+          <div id="prediction-prob-bars" style="margin-top:10px;"></div>
+        </div>
+        <div class="card" style="margin-top:15px; background:var(--bg-base)">
+          <h3>Per-Prediction Waterfall Plot Contribution</h3>
+          <div id="chart-waterfall-prediction" style="width:100%; height:300px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="section-umap" class="section">
+      <div class="section-header"><h1 class="section-title">Global Dimensional UMAP Coordinate Spaces</h1></div>
+      <div style="display:grid; grid-template-columns: 280px 1fr; gap:20px;">
+        <div class="card" style="height:fit-content;">
+          <h3>Filter Configurations</h3>
+          <div style="margin-top:15px;">
+            <label class="info-label">Activity Classes</label>
+            <div style="margin-top:5px; display:flex; flex-direction:column; gap:5px;">
+              <label><input type="checkbox" checked> Antibiotic</label>
+              <label><input type="checkbox" checked> Antifungal</label>
+              <label><input type="checkbox" checked> Antitumor</label>
+              <label><input type="checkbox" checked> Siderophore</label>
+              <label><input type="checkbox" checked> Biosurfactant</label>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="width:100%; margin-top:15px;" onclick="downloadUMAP()">Download Plot Layout</button>
+        </div>
+        <div class="card" style="padding:0; overflow:hidden;">
+          <div style="padding:15px;"><button id="btn-umap" class="btn btn-primary" onclick="startUMAP()">Compute UMAP Space</button></div>
+          <div id="umap-plot-wrap" style="display:none;"><div id="umap-plotly" style="width:100%; height:550px;"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="section-xai" class="section">
+      <div class="section-header"><h1 class="section-title">Explainability & Feature Attributions (SHAP)</h1></div>
+      <div class="card"><button class="btn btn-primary" onclick="loadXAI()">Generate Explanations</button></div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:20px;">
+        <div class="card"><h3>Panel 1 — Global Feature Attributions (Top 20 Features)</h3><div id="chart-shap-global" style="height:400px;"></div></div>
+        <div class="card"><h3>Panel 2 — Active Site Stachelhaus Structural Heatmap Matrix</h3><div id="chart-shap-heatmap" style="height:400px;"></div></div>
+      </div>
+    </section>
+
+    <section id="section-benchmark" class="section">
+      <div class="section-header"><h1 class="section-title">Benchmark Evaluation Comparisons</h1></div>
+      <div class="card">
+        <table class="data-table">
+          <thead><tr><th>Model Name Target</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>Macro-F1</th><th>AUC-ROC</th></tr></thead>
+          <tbody id="benchmark-tbody"><tr><td colspan="6">Run execution models to map performance arrays.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="section-discovery" class="section">
+      <div class="section-header"><h1 class="section-title">Novel NRP Biosynthetic Pathway Explorer</h1></div>
+      <div class="card">
+        <div style="margin-bottom:15px; font-size:14px; color:var(--text-secondary);">Total novel candidates flagged: <strong id="discovery-count" style="color:var(--orange);">0</strong> sequences</div>
+        <table class="data-table">
+          <thead><tr><th>Sequence ID</th><th>Organism</th><th>Novelty Score</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="discovery-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="section-export" class="section">
+      <div class="section-header"><h1 class="section-title">System File Export Center</h1></div>
+      <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:15px;">
+        <div class="card"><h3>predictions_all.csv</h3><button class="btn btn-primary" onclick="downloadCSV()">Download CSV</button></div>
+        <div class="card"><h3>nrp_analysis_report.pdf</h3><button class="btn btn-primary" onclick="downloadPDF()">Download PDF</button></div>
+        <div class="card"><h3>umap_coordinates.png</h3><button class="btn btn-primary" onclick="downloadUMAP()">Download PNG</button></div>
+        <div class="card"><h3>random_forest_nrp.pkl</h3><button class="btn btn-primary" onclick="downloadPKL()">Download PKL</button></div>
+      </div>
+    </section>
+  </main>
+  <div id="toast-container" class="toast-container"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

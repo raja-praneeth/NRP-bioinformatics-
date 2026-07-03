@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+*.log
+
+# Large trained model binary — regenerate via training, don't commit to git
+trained_models/rf_model.pkl
